@@ -1,5 +1,7 @@
 # Murmur
 
+**▶ Live: https://bokk3.github.io/murmur/**
+
 A real-time bird flocking simulator for the browser. It's pure WebGL2 and vanilla JavaScript with no dependencies and no build step.
 
 Four flocks, four kinds of flight:
