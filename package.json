@@ -1,0 +1,10 @@
+{
+  "name": "murmur",
+  "version": "0.1.0",
+  "description": "Real-time WebGL2 bird flocking simulator: murmurations, gulls on a canal, geese in V-formation.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node serve.mjs"
+  }
+}
