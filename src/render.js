@@ -205,7 +205,7 @@ export class Renderer {
       uSunCol: L.sun, uZenith: L.zenith, uHorizon: L.horizon, uGround: L.ground,
       uTime: f.time, uFog: L.fog * sc.fogMul, uCloud: L.cloud || 0,uCloudsOn: f.clouds ? 1 : 0, uWind: f.wind,
       uWindowGlow: L.glow || 0, uWaterY: sc.waterY, uScene: sc.id, uLakeR: sc.lakeR, uHalfW: sc.halfW,
-      uUnder: sc.under ? 1 : 0, uRays: L.rays || 0, uCaust: L.caust || 0,
+      uUnder: sc.under ? 1 : 0, uRays: L.rays || 0, uCaust: L.caust || 0, uExposure: L.exposure ?? 1,
     };
     const plane = {
       uCenter: [Math.round(cam.target[0] / 100) * 100, Math.round(cam.target[2] / 100) * 100], uSize: 7000,

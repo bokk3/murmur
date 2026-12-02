@@ -32,6 +32,12 @@ The button next to the switch (or `N`) plays a generative ambient soundtrack wri
 
 Strudel (`@strudel/web` 1.3.0, AGPL-3.0) is loaded from unpkg only when you turn the music on.
 
+## Lighting and wallpaper mode
+
+The **Lighting** section of the panel tweaks the chosen palette: sun height and direction, clouds (light rays under water: more and brighter shafts), caustics, haze (murkiness under water) and exposure. Tweaks are kept per world in your browser, and **Reset** puts the palette back.
+
+**Wallpaper mode** (`W`, the toggle at the bottom of the panel, or by itself after a few idle minutes) hides the interface. The title shrinks to a faint line in the corner, the music keeps playing (or stays off) with a tiny speaker in the other corner to switch it, and every few minutes the view drifts to the next species of the same world through a slow fade. Both timings are set in the panel. Click or press `Esc` to come back.
+
 ## Run it
 
 ES modules don't load from `file://`, so serve the folder over HTTP:
@@ -66,6 +72,7 @@ GitHub Pages also serves `main` as a mirror and updates on every push.
 | `1`–`6` | switch species |
 | `Space` | pause |
 | `N` | music on / off |
+| `W` | wallpaper mode (`Esc` or a click to leave) |
 | `B` | startle / throw bread |
 | `L` | cycle light (sky: dawn … overcast; sea: tropical, lagoon, ocean, kelp, dusk, moonlit) |
 | `P` / `F` / `O` / `R` / `C` | predator, follow flock, auto-orbit, reflections, clouds (light rays underwater) |
@@ -114,6 +121,7 @@ src/scene.js     scenery generators (lake, canal, fields, meadow, farmland, ocea
 src/camera.js    orbit / follow camera
 src/ui.js        control panel
 src/music.js     generative Strudel soundtrack
+src/settings.js  saved lighting tweaks and wallpaper preferences
 src/style.css    styles
 serve.mjs        zero-dependency static server
 wrangler.jsonc   Cloudflare deploy config (custom domain)

@@ -22,6 +22,7 @@ uniform float uUnder;    // 1 underwater
 uniform float uWaterY;   // water level; underwater scenes: the surface overhead
 uniform float uRays;
 uniform float uCaust;
+uniform float uExposure; // overall brightness, from the lighting panel
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -58,7 +59,9 @@ vec3 waterBase(vec3 d) {
     vec2 q = pr / max(pl, 1e-4);
     float n = vnoise(q * 7.0 + vec2(uTime * 0.06, -uTime * 0.04)) * 0.65
             + vnoise(q * 19.0 + vec2(-uTime * 0.09, 2.0)) * 0.35;
-    float shaft = smoothstep(0.48, 0.85, n);
+    // stronger rays also means more of them
+    float thr = 0.5 - 0.07 * clamp(uRays - 0.8, 0.0, 2.5);
+    float shaft = smoothstep(thr, thr + 0.37, n);
     float w = (0.2 + 0.8 * max(dot(d, uSunDir), 0.0)) * smoothstep(0.0, 0.3, pl) * smoothstep(-0.7, 0.2, h);
     col += (uSunCol * 0.6 + uZenith * 0.4) * shaft * w * uRays * 0.55;
   }
@@ -126,10 +129,10 @@ vec3 applyFog(vec3 col, vec3 wp) {
   if (uUnder > 0.5) {
     // water absorbs red first, so things deeper down turn blue-green
     col *= exp(-max(uWaterY - wp.y, 0.0) * vec3(0.028, 0.009, 0.005));
-    return mix(col, waterBase(dir), f);
+    return mix(col, waterBase(dir), f) * uExposure;
   }
   vec3 fc = skyBase(normalize(vec3(dir.x, max(dir.y, 0.0) * 0.3 + 0.02, dir.z)));
-  return mix(col, fc, f);
+  return mix(col, fc, f) * uExposure;
 }
 `;
 
@@ -150,7 +153,7 @@ out vec4 outColor;
 void main() {
   vec4 p = uInvViewProj * vec4(vNdc, 1.0, 1.0);
   vec3 d = normalize(p.xyz / p.w - uCamPos);
-  vec3 c = skyColor(d, 1.0);
+  vec3 c = skyColor(d, 1.0) * uExposure;
   c += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
   outColor = vec4(c, 1.0);
 }`;

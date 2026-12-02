@@ -232,6 +232,52 @@ body.panel-hidden .fab { opacity: 1; pointer-events: auto; }
 #fallback h2 { font-family: var(--serif); font-size: 28px; text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 400; }
 #fallback p { color: var(--muted); }
 
+/* ---------- lighting & wallpaper sections */
+.h2-row { display: flex; justify-content: space-between; align-items: baseline; }
+.link-btn { background: none; border: 0; padding: 0; font-size: 11px; color: var(--muted); cursor: pointer; }
+.link-btn:hover { color: var(--accent); }
+.seg-label { font-size: 12px; opacity: 0.88; margin: 10px 0 6px; }
+.seg.seg4 { grid-template-columns: repeat(4, 1fr); margin-bottom: 4px; }
+.note { font-size: 11px; line-height: 1.5; color: var(--muted); margin: 10px 0 0; }
+
+/* ---------- wallpaper mode: only the picture, a small title and a tiny speaker */
+.topbar, #hint { transition: opacity 0.8s ease; }
+body.wallpaper #panel { transform: translateX(calc(100% + 24px)); opacity: 0; pointer-events: none; }
+body.wallpaper .fab, body.wallpaper .topbar, body.wallpaper #hint, body.wallpaper #toast { opacity: 0 !important; pointer-events: none !important; }
+body.wallpaper #gl { cursor: none; }
+body.wallpaper #caption.show { opacity: 0.5; }
+body.wallpaper #caption h1 { font-size: clamp(20px, 2.4vw, 28px); margin: 2px 0 0; }
+body.wallpaper #caption p { opacity: 0; max-height: 0; overflow: hidden; }
+body.wallpaper #caption { bottom: clamp(18px, 3vh, 32px); }
+#caption h1 { transition: font-size 1.2s ease, margin 1.2s ease; }
+#caption p { transition: opacity 0.8s ease, max-height 1.2s ease; max-height: 12em; }
+#caption { transition: opacity 0.9s ease, transform 0.9s ease, bottom 1.2s ease; }
+
+.mini-music {
+  position: fixed; right: 12px; bottom: 12px; z-index: 7; width: 28px; height: 28px; padding: 5px;
+  display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: rgba(255, 255, 255, 0.8);
+  background: rgba(10, 10, 16, 0.3); border: 1px solid var(--line);
+  opacity: 0; pointer-events: none; transition: opacity 0.8s ease;
+}
+.mini-music svg { width: 16px; height: 16px; }
+.mini-music .cross { display: none; }
+.mini-music[aria-pressed=false] .waves { display: none; }
+.mini-music[aria-pressed=false] .cross { display: inline; }
+body.wallpaper .mini-music { opacity: 0.35; pointer-events: auto; }
+body.wallpaper .mini-music:hover, body.wallpaper .mini-music:focus-visible { opacity: 1; }
+
+#wp-hint {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 7;
+  padding: 7px 14px; border-radius: 999px; font-size: 12px; color: rgba(255, 255, 255, 0.85);
+  background: rgba(10, 10, 16, 0.4); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--line); pointer-events: none; opacity: 0; transition: opacity 0.6s ease; white-space: nowrap;
+}
+#wp-hint.show { opacity: 1; }
+
+/* slow veil for the wallpaper's species changes */
+#veil.slow { transition-duration: 2.2s; }
+#veil.slow.on { transition-duration: 1.4s; }
+
 @media (max-width: 720px) {
   :root { --panel-w: 100vw; }
   #panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 62vh; }

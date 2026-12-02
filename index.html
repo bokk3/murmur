@@ -38,6 +38,10 @@
   </div>
 
   <div id="hint"></div>
+  <div id="wp-hint">Click or press Esc to leave wallpaper mode</div>
+  <button id="btn-mini-music" class="mini-music" type="button" aria-label="Music on or off" title="Music (N)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><g class="waves" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18 6.8a7.4 7.4 0 0 1 0 10.4"/></g><g class="cross" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></g></svg>
+  </button>
   <div id="toast"></div>
 
   <aside id="panel" aria-label="Simulator controls">
@@ -74,6 +78,11 @@
       </section>
 
       <section>
+        <div class="h2-row"><h2>Lighting</h2><button id="light-reset" class="link-btn" type="button">Reset</button></div>
+        <div id="ctl-light"></div>
+      </section>
+
+      <section>
         <h2>View</h2>
         <div id="ctl-toggles" class="toggles"></div>
         <div class="music-line">
@@ -90,7 +99,18 @@
         <span><kbd>B</kbd> startle</span>
         <span><kbd>L</kbd> light</span>
         <span><kbd>H</kbd> hide panel</span>
+        <span><kbd>W</kbd> wallpaper</span>
         <span><kbd>Shift</kbd>+drag pan</span>
+      </section>
+
+      <section>
+        <h2>Wallpaper</h2>
+        <div id="ctl-wallpaper" class="toggles"></div>
+        <div class="seg-label">Start when idle for</div>
+        <div id="wp-idle" class="seg seg4"></div>
+        <div class="seg-label">Next species every</div>
+        <div id="wp-rotate" class="seg seg4"></div>
+        <p class="note">Hides everything but a small title and a music button, and drifts through the species of this world. Click or press <kbd>Esc</kbd> to come back.</p>
       </section>
     </div>
 

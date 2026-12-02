@@ -6,6 +6,7 @@ import { OrbitCamera } from './camera.js';
 import { createUI } from './ui.js';
 import { rand } from './math.js';
 import { Music, moodCode, moodName, strudelLink } from './music.js';
+import { loadSettings, adjustLight } from './settings.js';
 
 const canvas = document.getElementById('gl');
 let renderer;
@@ -24,13 +25,17 @@ const state = {
   reflections: true, clouds: true, wind: { speed: 2, dir: 40 },
 };
 let scene = null;
+const settings = loadSettings();
+const wallpaper = { on: false };
 
 const ctx = {
-  sim, cam, state,
+  sim, cam, state, settings, wallpaper,
   scene: () => scene,
   loadPreset: goTo,
   setRealm,
   poke,
+  setWallpaper,
+  wallpaperChanged: () => { lastInput = performance.now(); rotateAt = performance.now() + settings.wallpaper.rotate * 60e3; },
 };
 const ui = createUI(ctx);
 const music = new Music();
@@ -48,9 +53,14 @@ music.onState = (s) => {
   musicBtn.classList.toggle('loading', s === 'loading');
   if (s === 'error') toast('Could not load the music');
   syncMusic();
+  syncMini();
 };
 const toggleMusic = () => music.toggle(moodFor(state.preset));
 musicBtn.addEventListener('click', toggleMusic);
+const miniMusic = document.getElementById('btn-mini-music');
+miniMusic.addEventListener('pointerdown', (e) => e.stopPropagation()); // don't leave wallpaper mode
+miniMusic.addEventListener('click', toggleMusic);
+const syncMini = () => miniMusic.setAttribute('aria-pressed', String(music.on));
 window.murmur = { ...ctx, renderer, get music() { return music; } }; // handy for poking at the simulation from the devtools console
 cam.onFollowChange = () => ui.sync();
 cam.onClick = (u, v) => interact(u, v);
@@ -82,19 +92,26 @@ function loadPreset(key) {
 
 const lastInRealm = { air: 'starlings', sea: 'sardines' };
 let veilBusy = false;
-function goTo(key) {
+// slow: the long, soft crossfade used by wallpaper mode, even within a realm
+function goTo(key, slow = false) {
   if (!PRESETS[key]) return;
   const cur = PRESETS[state.preset];
-  if (!cur || cur.realm === PRESETS[key].realm || veilBusy) return loadPreset(key);
+  if (veilBusy || (!slow && (!cur || cur.realm === PRESETS[key].realm))) return loadPreset(key);
   veilBusy = true;
   const veil = document.getElementById('veil');
   document.body.dataset.realm = PRESETS[key].realm; // the switch and accent move straight away
+  veil.classList.toggle('slow', slow);
   veil.classList.add('on');
   setTimeout(() => {
     loadPreset(key);
-    // two frames so the new scene is drawn before the veil lifts
-    requestAnimationFrame(() => requestAnimationFrame(() => { veil.classList.remove('on'); veilBusy = false; }));
-  }, 340);
+    if (slow) { cam.orbitOn = true; ui.sync(); }
+    // two frames so the new scene is drawn before the veil lifts (with a
+    // timer as backup: frames don't arrive while the page is in the background)
+    let lifted = false;
+    const lift = () => { if (lifted) return; lifted = true; veil.classList.remove('on'); veilBusy = false; };
+    requestAnimationFrame(() => requestAnimationFrame(lift));
+    setTimeout(lift, 250);
+  }, slow ? 1500 : 340);
 }
 function setRealm(r) {
   if (PRESETS[state.preset].realm !== r) goTo(lastInRealm[r]);
@@ -128,6 +145,7 @@ function toast(msg) {
 // ---- interaction
 
 function interact(u, v) {
+  if (performance.now() < ignoreClicksUntil) return; // that click woke us from wallpaper mode
   const { o, d } = cam.ray(u, v);
   if (PRESETS[state.preset].mode === 'gull') {
     const hit = (y) => (d[1] < -1e-4 ? o.map((c, i) => c + d[i] * ((y - o[1]) / d[1])) : null);
@@ -169,12 +187,74 @@ function poke() {
   }
 }
 
+// ---- wallpaper mode
+//
+// Hides the interface, shrinks the title and slowly cycles through the
+// species of the current realm. The music keeps whatever state it was in;
+// a tiny speaker in the corner can still turn it on or off. Starts by itself
+// after a few idle minutes, or with W / the panel toggle.
+
+let lastInput = performance.now(), rotateAt = 0, ignoreClicksUntil = 0, hintTimer = 0;
+const wpHint = document.getElementById('wp-hint');
+
+function setWallpaper(on) {
+  if (wallpaper.on === on) return;
+  wallpaper.on = on;
+  document.body.classList.toggle('wallpaper', on);
+  if (on) {
+    rotateAt = performance.now() + settings.wallpaper.rotate * 60e3;
+    cam.orbitOn = true;
+    cam.follow = !PRESETS[state.preset].camera || PRESETS[state.preset].camera.follow;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  } else {
+    lastInput = performance.now();
+    wpHint.classList.remove('show');
+  }
+  syncMini();
+  ui.sync();
+}
+
+// Any real input counts as activity; in wallpaper mode a click or key wakes
+// it up, and plain mouse movement only shows how to leave.
+function activity(e) {
+  if (!wallpaper.on) { lastInput = performance.now(); return; }
+  if (e.type === 'pointerdown' || e.type === 'keydown') {
+    if (e.type === 'pointerdown') ignoreClicksUntil = performance.now() + 700;
+    setWallpaper(false);
+  } else if (e.type === 'pointermove') {
+    wpHint.classList.add('show');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => wpHint.classList.remove('show'), 2200);
+  }
+}
+for (const t of ['pointermove', 'pointerdown', 'wheel']) window.addEventListener(t, activity, { passive: true });
+
+function wallpaperTick(now) {
+  const w = settings.wallpaper;
+  if (!wallpaper.on) {
+    if (w.idle > 0 && now - lastInput > w.idle * 60e3 && !veilBusy) setWallpaper(true);
+    return;
+  }
+  if (w.rotate > 0 && now > rotateAt && !veilBusy) {
+    rotateAt = now + w.rotate * 60e3;
+    const order = REALMS[PRESETS[state.preset].realm].order;
+    goTo(order[(order.indexOf(state.preset) + 1) % order.length], true);
+  }
+}
+
 // ---- keyboard
 
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
+  if (k === 'w') { setWallpaper(!wallpaper.on); return; }
+  if (wallpaper.on) {
+    if (k === 'n') { toggleMusic(); return; } // music stays reachable
+    activity(e);
+    return;
+  }
+  lastInput = performance.now();
   const idx = '123456'.indexOf(k);
   const realm = PRESETS[state.preset].realm;
   if (idx >= 0 && REALMS[realm].order[idx]) return goTo(REALMS[realm].order[idx]);
@@ -225,7 +305,7 @@ function frame(now) {
   const birdCount = sim.writeInstances();
   const foodCount = sim.writeFood();
   renderer.render({
-    cam, light: LIGHTS[state.light], time: wall,
+    cam, light: adjustLight(LIGHTS[state.light], settings.adj[PRESETS[state.preset].realm]), time: wall,
     birds: sim.instances, birdCount, food: sim.foodInstances, foodCount,
     reflections: state.reflections, clouds: state.clouds,
     wind: [sim.windX, sim.windZ],
@@ -241,5 +321,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+setInterval(() => wallpaperTick(performance.now()), 1000); // its own clock, independent of drawing
 loadPreset(location.hash.slice(1) || 'starlings');
 requestAnimationFrame(frame);

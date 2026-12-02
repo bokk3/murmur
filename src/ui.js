@@ -4,6 +4,7 @@
 // sync(), so switching is just loading a preset and calling sync().
 
 import { PRESETS, REALMS, LIGHTS } from './presets.js';
+import { LIGHT_DEFAULTS, saveSettings } from './settings.js';
 
 const dots = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
 
@@ -153,6 +154,29 @@ export function createUI(ctx) {
   FLOCK.forEach((d) => makeSlider(d, $('ctl-flock')));
   WORLD.forEach((d) => makeSlider(d, $('ctl-world')));
 
+  // ---- lighting: the viewer's tweaks on top of the chosen palette, per realm
+  const settings = ctx.settings;
+  const adj = () => settings.adj[preset().realm];
+  const tweak = (key, label, min, max, step, unit, opts = {}) => ({
+    label, min, max, step, unit, ...opts,
+    get: () => adj()[key],
+    set: (v) => { adj()[key] = v; saveSettings(settings); },
+  });
+  const LIGHTING = [
+    tweak('sun', 'Sun height', -25, 25, 1, '°'),
+    tweak('dir', 'Sun direction', -180, 180, 5, '°'),
+    tweak('sky', () => (sea() ? 'Light rays' : 'Clouds'), 0, 3, 0.05, '×'),
+    tweak('caust', 'Caustics', 0, 3, 0.05, '×', { when: sea }),
+    tweak('haze', () => (sea() ? 'Murkiness' : 'Haze'), 0.3, 2.5, 0.05, '×'),
+    tweak('exposure', 'Exposure', 0.6, 1.6, 0.02, '×'),
+  ];
+  LIGHTING.forEach((d) => makeSlider(d, $('ctl-light')));
+  $('light-reset').addEventListener('click', () => {
+    Object.assign(adj(), LIGHT_DEFAULTS);
+    saveSettings(settings);
+    sync();
+  });
+
   // ---- light (both realms' palettes; sync() shows the current six)
   const lightBox = $('lights');
   const lightBtns = {};
@@ -166,13 +190,13 @@ export function createUI(ctx) {
 
   // ---- toggles
   const toggles = [];
-  const makeToggle = (label, key, get, set, when) => {
+  const makeToggle = (label, key, get, set, when, parent = 'ctl-toggles') => {
     const l = document.createElement('label');
     l.className = 'tog';
     l.innerHTML = `<input type="checkbox"><span class="sw"></span><span class="tog-label"></span><kbd>${key}</kbd>`;
     const input = l.querySelector('input'), lab = l.querySelector('.tog-label');
     input.addEventListener('change', () => { set(input.checked); sync(); });
-    $('ctl-toggles').appendChild(l);
+    $(parent).appendChild(l);
     toggles.push({ sync() { l.hidden = when ? !when() : false; lab.textContent = text(label); input.checked = !!get(); } });
   };
   makeToggle('Predator', 'P', () => P().predator, (v) => { P().predator = v; sim.syncHawks(); }, () => preset().allowPredator);
@@ -180,6 +204,24 @@ export function createUI(ctx) {
   makeToggle('Auto-orbit', 'O', () => cam.orbitOn, (v) => (cam.orbitOn = v));
   makeToggle('Reflections', 'R', () => state.reflections, (v) => (state.reflections = v), () => ctx.scene().water);
   makeToggle(() => (sea() ? 'Light rays' : 'Clouds'), 'C', () => state.clouds, (v) => (state.clouds = v));
+
+  // ---- wallpaper
+  makeToggle('Wallpaper mode', 'W', () => ctx.wallpaper.on, (v) => ctx.setWallpaper(v), null, 'ctl-wallpaper');
+  const segs = [];
+  const makeSeg = (id, key, options) => {
+    const box = $(id), btns = [];
+    for (const [v, text] of options) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = text;
+      b.addEventListener('click', () => { settings.wallpaper[key] = v; saveSettings(settings); ctx.wallpaperChanged(); sync(); });
+      box.appendChild(b);
+      btns.push([v, b]);
+    }
+    segs.push(() => btns.forEach(([v, b]) => b.classList.toggle('active', settings.wallpaper[key] === v)));
+  };
+  makeSeg('wp-idle', 'idle', [[0, 'Never'], [2, '2 min'], [3, '3 min'], [5, '5 min']]);
+  makeSeg('wp-rotate', 'rotate', [[0, 'Never'], [2, '2 min'], [5, '5 min'], [10, '10 min']]);
 
   // ---- actions
   $('btn-pause').addEventListener('click', () => { state.paused = !state.paused; sync(); });
@@ -209,6 +251,7 @@ export function createUI(ctx) {
     }
     sliders.forEach((s) => s.sync());
     toggles.forEach((t) => t.sync());
+    segs.forEach((s) => s());
     $('btn-pause').textContent = state.paused ? 'Play' : 'Pause';
     $('btn-pause').classList.toggle('on', state.paused);
     $('btn-poke').textContent = mode() === 'gull' ? 'Throw bread' : 'Startle';
