@@ -11,6 +11,7 @@ export class OrbitCamera {
     this.orbitOn = true;
     this.orbitSpeed = 0.02;
     this.minY = 1;
+    this.maxY = Infinity;
     this.fov = (50 * Math.PI) / 180;
     this.pos = [0, 0, 0];
     this.view = mat4.create();
@@ -24,12 +25,13 @@ export class OrbitCamera {
     this.bind();
   }
 
-  reset(c, minY) {
+  reset(c, minY, maxY = Infinity) {
     this.goal = { yaw: c.yaw, pitch: c.pitch, dist: c.dist, target: c.target.slice() };
     this.yaw = c.yaw; this.pitch = c.pitch; this.dist = c.dist; this.target = c.target.slice();
     this.follow = c.follow;
     this.orbitSpeed = c.orbit || 0.015;
     this.minY = minY;
+    this.maxY = maxY; // underwater: stay below the surface
   }
 
   bind() {
@@ -115,6 +117,7 @@ export class OrbitCamera {
     p[1] = t[1] + this.dist * Math.sin(this.pitch);
     p[2] = t[2] + this.dist * cp * Math.cos(this.yaw);
     if (p[1] < this.minY) p[1] = this.minY;
+    if (p[1] > this.maxY) p[1] = this.maxY;
     mat4.lookAt(this.view, p, t, [0, 1, 0]);
     mat4.perspective(this.proj, this.fov, aspect, 0.5, 9000);
     mat4.multiply(this.viewProj, this.proj, this.view);

@@ -1,10 +1,10 @@
 // Scenery generators. Every prop is one instance of 12 floats:
 //   x, y, z, sizeX, sizeY, sizeZ, roofHeight, yaw, r, g, b, kind
-// kinds: 0 plain, 1 house (windows), 2 brick/stone, 4 foliage, 5 houseboat
+// kinds: 0 plain, 1 house (windows), 2 brick/stone, 4 foliage, 5 houseboat, 6 coral, 7 rock
 
 import { mulberry32, TAU } from './math.js';
 
-export const SCENE_IDS = { lake: 1, fields: 2, meadow: 3, canal: 4 };
+export const SCENE_IDS = { lake: 1, fields: 2, meadow: 3, canal: 4, ocean: 5, reef: 6, farmland: 7 };
 
 export function buildScene(kind) {
   const r = mulberry32(1234 + kind.length * 77);
@@ -16,8 +16,66 @@ export function buildScene(kind) {
 
   const base = {
     id: SCENE_IDS[kind], water: false, ground: true, waterY: 0, lakeR: 0, halfW: 0,
-    waveAmp: 1, waterCol: [0.05, 0.08, 0.1], fogMul: 1,
+    waveAmp: 1, waterCol: [0.05, 0.08, 0.1], fogMul: 1, under: false,
   };
+
+  // Underwater scenes: the sea floor is the ground plane at y = 0 and the
+  // surface sits at waterY. The camera stays between the two.
+  const rock = (x, z, s, h) => {
+    const g = R(0.32, 0.46);
+    push(blobs, x, -s * 0.18, z, s * R(0.9, 1.3), h, s * R(0.8, 1.2), 0, R(0, TAU), [g, g * R(0.95, 1.02), g * R(0.9, 1.0)], 7);
+  };
+  if (kind === 'ocean') {
+    // Open water over a sandy bottom with scattered boulders for scale.
+    for (let i = 0; i < 160; i++) {
+      const a = R(0, TAU), d = Math.sqrt(r()) * 420, s = R(1.5, 7);
+      rock(Math.cos(a) * d, Math.sin(a) * d, s, s * R(0.4, 0.8));
+    }
+    return { ...base, under: true, waterY: 55, fogMul: 1,
+             houses: new Float32Array(houses), blobs: new Float32Array(blobs) };
+  }
+  if (kind === 'reef') {
+    // A patch reef: rocky bommies crowned with coral, ringed by rubble and sand.
+    const coralCols = [[0.85, 0.45, 0.30], [0.62, 0.36, 0.62], [0.88, 0.74, 0.34], [0.42, 0.62, 0.48],
+                       [0.80, 0.56, 0.52], [0.36, 0.48, 0.66], [0.92, 0.84, 0.70]];
+    const coral = () => coralCols[(r() * coralCols.length) | 0].map((c) => c * R(0.85, 1.1));
+    for (let b = 0; b < 26; b++) {
+      // the first bommie is the big one in the middle that the anthias live on
+      const a = R(0, TAU), d = b === 0 ? 0 : 14 + Math.sqrt(r()) * 40, bx = Math.cos(a) * d, bz = Math.sin(a) * d;
+      const bs = b === 0 ? 10 : R(3, 8), bh = b === 0 ? 3.4 : R(1.2, 3.2);
+      rock(bx, bz, bs, bh);
+      const nc = b === 0 ? 160 : 14 + bs * 3, spread = bs * (b === 0 ? 0.75 : 0.6);
+      for (let k = 0; k < nc; k++) {
+        const ca = R(0, TAU), cd = Math.sqrt(r()) * spread, cx = bx + Math.cos(ca) * cd, cz = bz + Math.sin(ca) * cd;
+        const top = bh * 0.8 * (1 - (cd / spread) ** 2 * 0.6);
+        const t = r();
+        if (t < 0.45) {        // brain and boulder corals
+          const s = R(0.6, 1.8);
+          push(blobs, cx, top - s * 0.25, cz, s, s * R(0.5, 0.8), s * R(0.8, 1.2), 0, R(0, TAU), coral(), 6);
+        } else if (t < 0.7) {  // table corals: wide and flat
+          const s = R(1.2, 2.6);
+          push(blobs, cx, top + R(0.2, 0.8), cz, s, s * 0.16, s * R(0.8, 1.1), 0, R(0, TAU), coral(), 6);
+        } else if (t < 0.88) { // pillar corals
+          const s = R(0.35, 0.7);
+          push(blobs, cx, top - 0.2, cz, s, R(1.2, 2.8), s, 0, R(0, TAU), coral(), 6);
+        } else {               // sea fans: thin discs standing on edge
+          const s = R(1.0, 2.2);
+          push(blobs, cx, top - 0.1, cz, 0.12, s, s * R(0.8, 1.2), 0, R(0, TAU), [0.62, 0.30, 0.55].map((c) => c * R(0.8, 1.2)), 6);
+        }
+      }
+    }
+    for (let i = 0; i < 220; i++) {   // rubble and lone coral heads on the sand
+      const a = R(0, TAU), d = R(10, 90), x = Math.cos(a) * d, z = Math.sin(a) * d;
+      if (r() < 0.6) rock(x, z, R(0.4, 1.6), R(0.3, 0.8));
+      else { const s = R(0.4, 1.2); push(blobs, x, -0.1, z, s, s * 0.6, s, 0, R(0, TAU), coral(), 6); }
+    }
+    for (let i = 0; i < 90; i++) {
+      const a = R(0, TAU), d = R(90, 420), s = R(2, 8);
+      rock(Math.cos(a) * d, Math.sin(a) * d, s, s * R(0.3, 0.7));
+    }
+    return { ...base, under: true, waterY: 26, fogMul: 1,
+             houses: new Float32Array(houses), blobs: new Float32Array(blobs) };
+  }
 
   if (kind === 'lake') {
     // A wide lake ringed by a dark treeline: the classic winter roost.
@@ -64,6 +122,58 @@ export function buildScene(kind) {
     }
     for (const bx of [-190, 150]) push(houses, bx, -0.55, 0, 9, 0.8, 2 * hw + 3, 0, 0, [0.42, 0.31, 0.25], 2);
     return { ...base, water: true, waterY, halfW: hw, waveAmp: 0.35, waterCol: [0.05, 0.085, 0.075], fogMul: 1.0,
+             houses: new Float32Array(houses), blobs: new Float32Array(blobs) };
+  }
+
+  if (kind === 'farmland') {
+    // Harvest-time farmland round a village: stubble and standing wheat,
+    // poplar rows, and a copse of tall beeches where the corvids roost.
+    const roost = { x: 0, z: 0, r: 55, top: 0 };
+    const perches = [];
+    for (let t = 0; t < 46; t++) {
+      const a = R(0, TAU), d = Math.sqrt(r()) * roost.r;
+      const x = roost.x + Math.cos(a) * d, z = roost.z + Math.sin(a) * d;
+      const trunkH = R(5.5, 8.5), s = R(13, 18), h = R(15, 21);
+      push(houses, x, 0, z, 0.9, trunkH + 2, 0.9, 0, 0, [0.20, 0.17, 0.14], 0);
+      push(blobs, x, trunkH, z, s, h, s * R(0.85, 1.15), 0, R(0, TAU), leaf(R(0.75, 0.95)), 4);
+      roost.top = Math.max(roost.top, trunkH + h);
+      // perches spread over the upper half of the crown
+      for (let k = 0; k < 55; k++) {
+        let u, v, w;
+        do { u = R(-1, 1); v = R(0.15, 1); w = R(-1, 1); } while (u * u + v * v + w * w > 1);
+        const l = Math.hypot(u, v, w) || 1;
+        perches.push(x + (u / l) * s * 0.47, trunkH + h * (0.5 + (v / l) * 0.46), z + (w / l) * s * 0.47);
+      }
+    }
+    // poplar rows along farm tracks
+    for (let row = 0; row < 7; row++) {
+      const a = R(0, TAU), d = R(180, 700), ox = Math.cos(a) * d, oz = Math.sin(a) * d, dir = R(0, TAU);
+      const n = 12 + ((r() * 18) | 0);
+      for (let k = 0; k < n; k++) {
+        const x = ox + Math.cos(dir) * k * 9, z = oz + Math.sin(dir) * k * 9;
+        push(blobs, x, 1.5, z, R(4, 5.5), R(20, 26), R(4, 5.5), 0, R(0, TAU), leaf(R(0.8, 1.0)), 4);
+      }
+    }
+    // hedgerows and copses
+    for (let c = 0; c < 110; c++) {
+      const cx = R(-2300, 2300), cz = R(-2300, 2300);
+      if (Math.hypot(cx, cz) < 160) continue;
+      const k = 3 + ((r() * 9) | 0);
+      for (let j = 0; j < k; j++) {
+        const s = R(8, 15);
+        push(blobs, cx + R(-25, 25), R(-1, 0), cz + R(-25, 25), s, R(9, 17), s, 0, R(0, TAU), leaf(0.8), 4);
+      }
+    }
+    // the village: houses round a church with a tall tower
+    const vx = -430, vz = 260;
+    const walls = [[0.80, 0.76, 0.68], [0.55, 0.28, 0.20], [0.62, 0.34, 0.24], [0.86, 0.84, 0.80]];
+    for (let k = 0; k < 46; k++) {
+      const a = R(0, TAU), d = R(35, 140), x = vx + Math.cos(a) * d, z = vz + Math.sin(a) * d;
+      push(houses, x, 0, z, R(7, 11), R(5, 7), R(8, 12), R(3.5, 5), R(0, TAU), walls[(r() * 4) | 0], 1);
+    }
+    push(houses, vx, 0, vz, 13, 11, 32, 7, 0.3, [0.58, 0.52, 0.44], 2);           // nave
+    push(houses, vx - 5.5, 0, vz - 18, 8, 36, 8, 14, 0.3, [0.56, 0.50, 0.42], 2);  // tower
+    return { ...base, fogMul: 0.85, roost, perches: new Float32Array(perches),
              houses: new Float32Array(houses), blobs: new Float32Array(blobs) };
   }
 

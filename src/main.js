@@ -1,6 +1,6 @@
 import { Renderer } from './render.js';
 import { Sim } from './sim.js';
-import { PRESETS, PRESET_ORDER, LIGHTS } from './presets.js';
+import { PRESETS, REALMS, LIGHTS } from './presets.js';
 import { buildScene } from './scene.js';
 import { OrbitCamera } from './camera.js';
 import { createUI } from './ui.js';
@@ -27,7 +27,8 @@ let scene = null;
 const ctx = {
   sim, cam, state,
   scene: () => scene,
-  loadPreset,
+  loadPreset: goTo,
+  setRealm,
   poke,
 };
 const ui = createUI(ctx);
@@ -38,16 +39,45 @@ cam.onClick = (u, v) => interact(u, v);
 function loadPreset(key) {
   if (!PRESETS[key]) key = 'starlings';
   const p = PRESETS[key];
+  const realmChanged = !PRESETS[state.preset] || PRESETS[state.preset].realm !== p.realm || !scene;
   state.preset = key;
+  lastInRealm[p.realm] = key;
   scene = buildScene(p.scene);
   renderer.setScene(scene);
   renderer.setBird(p);
   sim.load(p, scene);
   state.light = p.light;
-  cam.reset(p.camera, scene.water ? scene.waterY + 1.2 : 1.5);
+  if (realmChanged) state.wind = { ...REALMS[p.realm].wind };
+  if (scene.under) cam.reset(p.camera, 1.2, scene.waterY - 0.8);
+  else cam.reset(p.camera, scene.water ? scene.waterY + 1.2 : 1.5);
   ui.sync();
   showCaption(p);
   if (location.hash !== '#' + key) history.replaceState(null, '', '#' + key);
+}
+
+// ---- switching between birds and fish
+//
+// Within a realm, presets swap instantly. Crossing between sky and sea
+// fades through a dark veil so the change of world reads as one clean cut.
+
+const lastInRealm = { air: 'starlings', sea: 'sardines' };
+let veilBusy = false;
+function goTo(key) {
+  if (!PRESETS[key]) return;
+  const cur = PRESETS[state.preset];
+  if (!cur || cur.realm === PRESETS[key].realm || veilBusy) return loadPreset(key);
+  veilBusy = true;
+  const veil = document.getElementById('veil');
+  document.body.dataset.realm = PRESETS[key].realm; // the switch and accent move straight away
+  veil.classList.add('on');
+  setTimeout(() => {
+    loadPreset(key);
+    // two frames so the new scene is drawn before the veil lifts
+    requestAnimationFrame(() => requestAnimationFrame(() => { veil.classList.remove('on'); veilBusy = false; }));
+  }, 340);
+}
+function setRealm(r) {
+  if (PRESETS[state.preset].realm !== r) goTo(lastInRealm[r]);
 }
 
 // ---- caption & toast
@@ -90,21 +120,31 @@ function interact(u, v) {
     if (p) { sim.addFood(p[0], p[1], p[2]); toast('Bread!'); }
     return;
   }
+  // Corvids: a click near the roost trees makes the whole roost go up.
+  if (scene.roost && nearRoost(o, d) && sim.erupt()) { toast('The roost erupts!'); return; }
   // Startle the birds nearest the clicked ray, around the flock's depth.
   const f = sim.focus;
   const t = Math.max(5, (f[0] - o[0]) * d[0] + (f[1] - o[1]) * d[1] + (f[2] - o[2]) * d[2]);
-  sim.scare(o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t, 45);
+  sim.scare(o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t, scene.under ? 9 : 45);
   toast('Startled!');
 }
 
+// Does the ray pass over the roost copse?
+function nearRoost(o, d) {
+  const r = scene.roost, c = [r.x, r.top * 0.7, r.z];
+  const t = Math.max(0, (c[0] - o[0]) * d[0] + (c[1] - o[1]) * d[1] + (c[2] - o[2]) * d[2]);
+  return Math.hypot(o[0] + d[0] * t - c[0], o[1] + d[1] * t - c[1], o[2] + d[2] * t - c[2]) < r.r * 1.1;
+}
+
 function poke() {
+  if (scene.roost && sim.erupt()) { toast('The roost erupts!'); return; }
   if (PRESETS[state.preset].mode === 'gull') {
     const t = cam.target;
     sim.addFood(t[0] + rand(-25, 25), scene.waterY, Math.max(-8, Math.min(8, rand(-6, 6))));
     toast('Bread!');
   } else {
-    const f = sim.focus;
-    sim.scare(f[0] + rand(-15, 15), f[1] + rand(-5, 5), f[2] + rand(-15, 15), 60);
+    const f = sim.focus, k = scene.under ? 0.25 : 1;
+    sim.scare(f[0] + rand(-15, 15) * k, f[1] + rand(-5, 5) * k, f[2] + rand(-15, 15) * k, 60 * k);
     toast('Startled!');
   }
 }
@@ -115,8 +155,10 @@ window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  const idx = '1234'.indexOf(k);
-  if (idx >= 0) return loadPreset(PRESET_ORDER[idx]);
+  const idx = '123456'.indexOf(k);
+  const realm = PRESETS[state.preset].realm;
+  if (idx >= 0 && REALMS[realm].order[idx]) return goTo(REALMS[realm].order[idx]);
+  if (k === 'm') return setRealm(realm === 'air' ? 'sea' : 'air');
   switch (k) {
     case ' ': state.paused = !state.paused; e.preventDefault(); break;
     case 'h': ui.togglePanel(); break;
@@ -127,7 +169,7 @@ window.addEventListener('keydown', (e) => {
     case 'c': state.clouds = !state.clouds; break;
     case 'b': poke(); break;
     case 'l': {
-      const keys = Object.keys(LIGHTS);
+      const keys = REALMS[realm].lights;
       state.light = keys[(keys.indexOf(state.light) + 1) % keys.length];
       break;
     }
@@ -138,7 +180,7 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('hashchange', () => {
   const key = location.hash.slice(1);
-  if (PRESETS[key] && key !== state.preset) loadPreset(key);
+  if (PRESETS[key] && key !== state.preset) goTo(key);
 });
 
 // ---- main loop

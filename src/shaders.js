@@ -18,6 +18,10 @@ uniform float uFog;
 uniform float uCloud;
 uniform float uCloudsOn;
 uniform vec2 uWind;
+uniform float uUnder;    // 1 underwater
+uniform float uWaterY;   // water level; underwater scenes: the surface overhead
+uniform float uRays;
+uniform float uCaust;
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -36,7 +40,59 @@ float fbm(vec2 p) {
   for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = m * p + vec2(3.1, 1.7); a *= 0.5; }
   return s;
 }
+// ---- underwater
+// Colour of the water column in direction d, with light shafts. The shafts
+// are parallel in the world, so on screen they radiate from the sun's
+// direction: noise on the angle around the sun axis.
+vec3 waterBase(vec3 d) {
+  float h = d.y;
+  vec3 col = mix(uGround, uHorizon, smoothstep(-0.8, 0.1, h));
+  col = mix(col, uZenith, smoothstep(0.05, 1.0, h) * 0.7);
+  float sd = max(dot(d, uSunDir), 0.0);
+  col += uSunCol * (0.16 * pow(sd, 3.0) + 0.28 * pow(sd, 16.0)) * smoothstep(-0.4, 0.6, h);
+  if (uCloudsOn > 0.5) {
+    vec3 a = normalize(cross(uSunDir, vec3(0.0, 0.0, 1.0)));
+    vec3 b = cross(uSunDir, a);
+    vec2 pr = vec2(dot(d, a), dot(d, b));
+    float pl = length(pr);
+    vec2 q = pr / max(pl, 1e-4);
+    float n = vnoise(q * 7.0 + vec2(uTime * 0.06, -uTime * 0.04)) * 0.65
+            + vnoise(q * 19.0 + vec2(-uTime * 0.09, 2.0)) * 0.35;
+    float shaft = smoothstep(0.48, 0.85, n);
+    float w = (0.2 + 0.8 * max(dot(d, uSunDir), 0.0)) * smoothstep(0.0, 0.3, pl) * smoothstep(-0.7, 0.2, h);
+    col += (uSunCol * 0.6 + uZenith * 0.4) * shaft * w * uRays * 0.55;
+  }
+  return col;
+}
+// Ridged value noise: bright lines where the noise crosses 0.5, which looks
+// like the net of light that waves focus onto the bottom.
+float caustic(vec2 p) {
+  float t = uTime;
+  vec2 q = p * 0.35;
+  vec2 w = vec2(vnoise(q * 0.5 + t * 0.10), vnoise(q * 0.5 + vec2(5.2, 1.3) - t * 0.08)) * 2.0;
+  float a = vnoise(q + w + t * 0.25);
+  float b = vnoise(q * 1.43 - w + vec2(3.7, 8.1) - t * 0.21);
+  return pow(1.0 - abs(a * 2.0 - 1.0), 10.0) + pow(1.0 - abs(b * 2.0 - 1.0), 10.0);
+}
+// Looking up from below: the bright Snell's window straight overhead, the
+// rippled mirror of the surface outside it.
+vec3 underSky(vec3 d) {
+  vec3 col = waterBase(d);
+  if (d.y > 0.0) {
+    float t = (uWaterY - uCamPos.y) / max(d.y, 0.02);
+    vec2 sp = uCamPos.xz + d.xz * t;
+    float rip = vnoise(sp * 0.11 + vec2(uTime * 0.25, uTime * 0.13)) * 0.6 + vnoise(sp * 0.37 - vec2(uTime * 0.3, 0.0)) * 0.4;
+    float win = smoothstep(0.6, 0.74, d.y);
+    vec3 surf = mix(uHorizon * 1.1, uZenith * 1.3 + 0.06, win) * (0.7 + 0.6 * rip);
+    float sd = max(dot(d, uSunDir), 0.0);
+    surf += uSunCol * (pow(sd, 40.0) * 1.2 + pow(sd, 500.0) * 4.0) * win;
+    col = mix(col, surf, exp(-t * uFog * 0.7) * smoothstep(0.0, 0.15, d.y));
+  }
+  return col;
+}
+
 vec3 skyBase(vec3 d) {
+  if (uUnder > 0.5) return waterBase(d);
   float h = d.y;
   vec3 col = mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.55));
   col = mix(col, uGround, smoothstep(0.0, -0.3, h));
@@ -46,6 +102,7 @@ vec3 skyBase(vec3 d) {
   return col;
 }
 vec3 skyColor(vec3 d, float clouds) {
+  if (uUnder > 0.5) return underSky(d);
   vec3 col = skyBase(d);
   float sd = max(dot(d, uSunDir), 0.0);
   col += uSunCol * smoothstep(0.99955, 0.9999, sd) * 3.0;
@@ -66,6 +123,11 @@ vec3 applyFog(vec3 col, vec3 wp) {
   float d = length(v);
   vec3 dir = v / max(d, 1e-3);
   float f = 1.0 - exp(-d * uFog);
+  if (uUnder > 0.5) {
+    // water absorbs red first, so things deeper down turn blue-green
+    col *= exp(-max(uWaterY - wp.y, 0.0) * vec3(0.028, 0.009, 0.005));
+    return mix(col, waterBase(dir), f);
+  }
   vec3 fc = skyBase(normalize(vec3(dir.x, max(dir.y, 0.0) * 0.3 + 0.02, dir.z)));
   return mix(col, fc, f);
 }
@@ -136,13 +198,53 @@ vec3 fields(vec2 p, float scale, float green) {
   return c;
 }
 
+// Late-summer farmland: stubble with combine swaths and straw windrows,
+// standing wheat, fresh ploughing, pasture and maize, with dark hedge lines.
+vec3 harvest(vec2 p, float dist) {
+  vec2 warp = vec2(fbm(p * 0.003), fbm(p * 0.003 + 5.2)) - 0.5;
+  vec2 q = p / 95.0 + warp * 1.3;
+  vec2 id = floor(q), f = fract(q);
+  float h = hash12(id);
+  float row = (hash12(id + 7.0) > 0.5 ? f.x : f.y) * 95.0;
+  float near = clamp(1.0 - dist / 450.0, 0.0, 1.0);
+  vec3 c;
+  if (h < 0.42) {
+    c = vec3(0.80, 0.68, 0.42) * (1.0 + 0.07 * sin(row * 6.2832 / 6.0) * near);
+    c = mix(c, vec3(0.93, 0.84, 0.56), smoothstep(0.86, 0.97, fract(row / 6.0)) * 0.7 * near);
+  } else if (h < 0.58) {
+    c = vec3(0.86, 0.69, 0.33) * (0.88 + 0.24 * vnoise(p * 0.12));
+  } else if (h < 0.70) {
+    c = vec3(0.40, 0.29, 0.21) * (1.0 + 0.14 * sin(row * 6.2832 / 1.3) * near);
+  } else if (h < 0.86) {
+    c = vec3(0.32, 0.43, 0.19);
+  } else {
+    c = vec3(0.23, 0.35, 0.14) * (1.0 + 0.1 * sin(row * 6.2832 / 0.75) * near);
+  }
+  float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+  c = mix(vec3(0.12, 0.17, 0.08), c, smoothstep(0.0, 0.02, e));
+  return c * (0.86 + 0.28 * vnoise(p * 0.05));
+}
+
 void main() {
   vec2 p = vWorld.xz;
   if (uScene < 1.5 && length(p) < uLakeR) discard;
   if (uScene > 3.5 && abs(p.y) < uHalfW) discard;
   vec3 c;
   float dist = length(vWorld - uCamPos);
-  if (uScene < 1.5) {
+  if (uScene > 6.5) {
+    c = harvest(p, dist);
+  } else if (uScene > 4.5) {
+    // sand with ripples, rubble around the reef, and caustics
+    float near = clamp(1.0 - dist / 60.0, 0.0, 1.0);
+    float rip = sin(dot(p, vec2(0.8, 0.6)) * 2.4 + vnoise(p * 0.25) * 6.0);
+    c = vec3(0.78, 0.72, 0.58) * (0.9 + 0.07 * rip * near) * (0.78 + 0.32 * fbm(p * 0.05));
+    if (uScene > 5.5) c = mix(c, vec3(0.50, 0.48, 0.42) * (0.8 + 0.4 * vnoise(p * 1.7)), smoothstep(0.55, 0.75, fbm(p * 0.07 + 3.0)) * 0.7);
+    float cs = caustic(p) * uCaust * clamp(1.0 - dist / 90.0, 0.0, 1.0);
+    vec3 amb = mix(uHorizon, uZenith, 0.5) * 0.7;
+    c *= amb + uSunCol * max(uSunDir.y, 0.0) * (0.75 + cs * 1.4);
+    outColor = vec4(applyFog(c, vWorld), 1.0);
+    return;
+  } else if (uScene < 1.5) {
     c = mix(vec3(0.09, 0.11, 0.06), vec3(0.19, 0.18, 0.10), fbm(p * 0.01));
   } else if (uScene < 2.5) {
     c = fields(p, 85.0, 0.0);
@@ -278,6 +380,7 @@ void main() {
 
 export const birdFS = H + COMMON + `
 uniform vec3 uCol[6];   // body, belly, wing, wingtip, head, beak
+uniform vec3 uAltHead;  // head colour of the second species in a mixed flock
 uniform float uMirror;
 in vec3 vView;
 in vec2 vPart;
@@ -294,10 +397,10 @@ void main() {
   if (part < 0.5) c = mix(uCol[1], uCol[0], smoothstep(-0.004, 0.006, vLocalY));
   else if (part < 2.5) c = mix(uCol[2], uCol[3], smoothstep(0.5, 0.8, vPart.y));
   else if (part < 3.5) c = mix(uCol[0], uCol[3], vPart.y);
-  else if (part < 4.5) c = uCol[4];
+  else if (part < 4.5) c = vTint > 1.5 ? uAltHead : uCol[4];
   else c = uCol[5];
   if (vTint < 0.0) c = c * 0.25 + vec3(0.20, 0.15, 0.10);   // the hawk
-  else c *= 0.86 + 0.28 * vTint;
+  else c *= 0.86 + 0.28 * fract(vTint);
   float ndl = dot(n, uSunDir);
   float diff = max(ndl, 0.0);
   vec3 amb = mix(uGround * 0.7, mix(uHorizon, uZenith, 0.5), 0.5 + 0.5 * n.y) * 0.65;
@@ -397,12 +500,124 @@ void main() {
   } else if (kind == 4) {                // foliage
     float nz = vnoise(vView.xz * 0.35 + vView.y * 0.5 + vSeed * 17.0);
     col *= 0.68 + 0.6 * nz;
+  } else if (kind == 6) {                // coral: knobbly, with polyp dimples up close
+    float nz = vnoise(vView.xz * 2.3 + vView.y * 1.9 + vSeed * 13.0);
+    float pol = vnoise(vView.xz * 11.0 + vView.y * 9.0);
+    col *= 0.72 + 0.45 * nz;
+    col *= mix(1.0, 0.8 + 0.3 * smoothstep(0.3, 0.7, pol), clamp(1.0 - dist / 25.0, 0.0, 1.0));
+  } else if (kind == 7) {                // rock
+    col *= 0.7 + 0.5 * fbm(vView.xz * 0.6 + vView.y * 0.8 + vSeed * 9.0);
+    if (top) col = mix(col, vec3(0.38, 0.42, 0.30), 0.35);   // a film of algae on top
   } else if (kind == 5) {                // houseboat
     if (top) col = vec3(0.30, 0.27, 0.24);
     else if (vLocal.y > vSize.y * 0.45) col = mix(col, vec3(0.92, 0.9, 0.86), 0.7);
   }
   float diff = max(dot(nW, uSunDir), 0.0);
   vec3 amb = mix(uGround * 0.6, mix(uHorizon, uZenith, 0.6), 0.5 + 0.5 * nW.y) * 0.55;
+  if (uUnder > 0.5) diff *= 1.0 + 1.4 * caustic(vView.xz + vView.y * 0.3) * uCaust * max(nW.y, 0.0) * clamp(1.0 - dist / 70.0, 0.0, 1.0);
   vec3 c = col * (amb + uSunCol * diff * 0.85) + emis;
   outColor = vec4(applyFog(c, vView), 1.0);
+}`;
+
+// ---------------------------------------------------------------- fish
+// Shares the bird's vertex and instance layout. Per instance:
+//   iMisc = roll, tail-beat phase, amplitude (fraction of body length), bend
+
+export const fishVS = H + `
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec2 aPart;   // x: part id, y: fin flex
+layout(location = 2) in vec3 iPos;
+layout(location = 3) in vec3 iFwd;
+layout(location = 4) in vec4 iMisc;
+layout(location = 5) in vec2 iMisc2;  // scale, tint
+uniform mat4 uViewProj;
+uniform float uLen;
+out vec3 vView;
+out vec3 vLocal;
+out vec2 vPart;
+flat out float vTint;
+void main() {
+  vec3 p = aPos;
+  float roll = iMisc.x, ph = iMisc.y, amp = iMisc.z, bend = iMisc.w;
+  float u = 0.5 - p.z / uLen;             // 0 at the snout, 1 at the tail
+  // travelling wave that grows towards the tail (carangiform swimming)
+  float env = 0.1 + 0.9 * u * u;
+  p.x += amp * uLen * env * sin(ph - u * 5.5);
+  // turning: the body curls into a C, head and tail towards the turn
+  p.x += bend * uLen * 0.45 * (u - 0.4) * (u - 0.4);
+  if (aPart.x > 2.5) p.y += aPart.y * uLen * 0.025 * sin(ph * 1.3 + 1.0);   // pectoral fins scull
+  vec3 f = normalize(iFwd);
+  vec3 r = cross(f, vec3(0.0, 1.0, 0.0));
+  float rl = length(r);
+  r = rl < 1e-4 ? vec3(1.0, 0.0, 0.0) : r / rl;
+  vec3 up = cross(r, f);
+  float cb = cos(roll), sb = sin(roll);
+  vec3 r2 = r * cb - up * sb;
+  vec3 u2 = r * sb + up * cb;
+  vec3 w = iPos + iMisc2.x * (p.x * r2 + p.y * u2 + p.z * f);
+  vView = w;
+  vLocal = aPos;
+  vPart = aPart;
+  vTint = iMisc2.y;
+  gl_Position = uViewProj * vec4(w, 1.0);
+}`;
+
+export const fishFS = H + COMMON + `
+uniform vec3 uCol[5];   // back, belly, fins, markings, eye
+uniform float uLen;
+uniform float uHeight;
+uniform vec3 uEye;      // z, y, radius
+uniform float uPattern;
+uniform float uSilver;
+in vec3 vView;
+in vec3 vLocal;
+in vec2 vPart;
+flat in float vTint;
+out vec4 outColor;
+void main() {
+  vec3 n = normalize(cross(dFdx(vView), dFdy(vView)));
+  vec3 toCam = normalize(uCamPos - vView);
+  if (dot(n, toCam) < 0.0) n = -n;
+  float u = 0.5 - vLocal.z / uLen;
+  float yN = vLocal.y / uHeight;          // about -1 at the belly, 1 at the back
+  float part = vPart.x;
+  bool body = part < 0.5;
+  int pat = int(uPattern + 0.5);
+  // countershading: dark back, pale belly
+  vec3 c = mix(uCol[1], uCol[0], smoothstep(-0.15, 0.45, yN));
+  if (!body) c = mix(uCol[2], uCol[0], 0.25 * (1.0 - vPart.y));
+  else if (pat == 1) {                    // mackerel: wavy tiger bars on the back
+    float bars = sin(u * 46.0 + sin(yN * 6.0 + u * 18.0) * 1.8);
+    c = mix(c, uCol[3], smoothstep(0.15, 0.4, yN) * smoothstep(0.1, 0.6, bars) * step(0.12, u));
+  } else if (pat == 2) {                  // barracuda: dark chevrons on the upper flank
+    float b = fract(u * 11.0 - yN * 0.9);
+    c = mix(c, uCol[3], step(0.0, yN) * smoothstep(0.55, 0.7, b) * (1.0 - smoothstep(0.85, 1.0, b)) * step(0.2, u) * step(u, 0.9) * 0.75);
+  } else if (pat == 3) {                  // anthias: lilac stripe from the eye down to the fin
+    float d = abs(yN - (0.15 - (u - 0.05) * 3.2));
+    c = mix(c, uCol[3], (1.0 - smoothstep(0.06, 0.16, d)) * step(u, 0.3));
+  } else if (pat == 4) {                  // sardine: a row of dark spots behind the gill
+    float s = 1.0 - smoothstep(0.16, 0.3, length(vec2(fract(u * 22.0) - 0.5, (yN - 0.32) * 2.2)));
+    c = mix(c, uCol[3], s * step(0.17, u) * step(u, 0.55) * 0.85);
+  }
+  float eye = 1.0 - smoothstep(uEye.z * 0.75, uEye.z, length(vec2(vLocal.z - uEye.x, vLocal.y - uEye.y)));
+  if (body) c = mix(c, uCol[4], eye);
+  float silver = uSilver * (body ? 1.0 : 0.25);
+  if (vTint < 0.0) {                      // the predator: tuna blue over silver
+    c = mix(vec3(0.70, 0.74, 0.78), vec3(0.05, 0.09, 0.20), smoothstep(-0.2, 0.35, yN));
+    if (!body) c = vec3(0.07, 0.09, 0.15);
+    silver = body ? 0.45 : 0.0;
+  } else c *= 0.88 + 0.24 * vTint;
+  float dist = length(vView - uCamPos);
+  float diff = max(dot(n, uSunDir), 0.0);
+  diff *= 0.8 + 1.0 * caustic(vView.xz * 1.6) * uCaust * max(n.y, 0.0) * clamp(1.0 - dist / 40.0, 0.0, 1.0);
+  vec3 amb = mix(uHorizon * 0.9, mix(uHorizon, uZenith, 0.7) * 1.2, 0.5 + 0.5 * n.y);
+  vec3 lit = c * (amb + uSunCol * diff * 1.3);
+  // silvery flanks are near-vertical mirrors: they show the water around
+  // them, and flash when a turn catches the bright surface
+  vec3 rd = reflect(-toCam, n);
+  vec3 env = waterBase(rd) * 1.1 + uZenith * (0.32 + smoothstep(0.2, 0.9, rd.y) * 1.3) + uSunCol * pow(max(dot(rd, uSunDir), 0.0), 12.0) * 1.5;
+  float flank = 1.0 - abs(n.y) * 0.6;
+  float fres = 0.4 + 0.6 * pow(1.0 - max(dot(n, toCam), 0.0), 2.0);
+  vec3 col = mix(lit, env * mix(vec3(1.0), c, 0.3) * 1.1, clamp(silver * flank * (0.5 + 0.5 * fres) * (1.0 - eye), 0.0, 1.0));
+  outColor = vec4(applyFog(col, vView), 1.0);
 }`;

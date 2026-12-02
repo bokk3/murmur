@@ -2,7 +2,7 @@
 // reflections (stencil-masked mirrored pass), ground and instanced scenery.
 
 import * as SH from './shaders.js';
-import { buildBirdMesh, buildBoxGable, buildBlob } from './meshes.js';
+import { buildBirdMesh, buildFishMesh, buildBoxGable, buildBlob } from './meshes.js';
 import { MAX_BIRDS, INSTANCE_FLOATS, MAX_FOOD_PIECES } from './sim.js';
 
 class Program {
@@ -65,6 +65,7 @@ export class Renderer {
       ground: new Program(gl, SH.planeVS, SH.groundFS, 'ground'),
       water: new Program(gl, SH.planeVS, SH.waterFS, 'water'),
       bird: new Program(gl, SH.birdVS, SH.birdFS, 'bird'),
+      fish: new Program(gl, SH.fishVS, SH.fishFS, 'fish'),
       prop: new Program(gl, SH.propVS, SH.propFS, 'prop'),
     };
 
@@ -145,15 +146,21 @@ export class Renderer {
     }
   }
 
+  // Load the creature mesh for a preset: a bird, or a fish for the sea realm.
+  // Both use the same vertex and instance layout, only the program differs.
   setBird(preset) {
-    const gl = this.gl;
-    const mesh = buildBirdMesh(preset.look);
+    const gl = this.gl, L = preset.look, c = preset.colors;
+    const fish = preset.realm === 'sea';
+    const mesh = fish ? buildFishMesh(L) : buildBirdMesh(L);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.birdMesh);
     gl.bufferData(gl.ARRAY_BUFFER, mesh.data, gl.STATIC_DRAW);
     this.birdVerts = mesh.data.length / 5;
-    const c = preset.colors;
-    this.birdUniforms = {
-      uRoot: mesh.root, uElbow: mesh.elbow, uDihedral: preset.look.dihedral,
+    this.creature = fish ? this.prog.fish : this.prog.bird;
+    this.birdUniforms = fish ? {
+      uLen: L.len, uHeight: mesh.height, uEye: mesh.eye, uPattern: L.pattern, uSilver: L.silver,
+      uCol: new Float32Array([...c.back, ...c.belly, ...c.fin, ...c.mark, ...c.eye]),
+    } : {
+      uRoot: mesh.root, uElbow: mesh.elbow, uDihedral: L.dihedral, uAltHead: c.altHead || c.head,
       uCol: new Float32Array([...c.body, ...c.belly, ...c.wing, ...c.tip, ...c.head, ...c.beak]),
     };
   }
@@ -196,8 +203,9 @@ export class Renderer {
       uViewProj: cam.viewProj, uInvViewProj: cam.invViewProj, uCamPos: cam.pos,
       uSunDir: [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)],
       uSunCol: L.sun, uZenith: L.zenith, uHorizon: L.horizon, uGround: L.ground,
-      uTime: f.time, uFog: L.fog * sc.fogMul, uCloud: L.cloud, uCloudsOn: f.clouds ? 1 : 0, uWind: f.wind,
-      uWindowGlow: L.glow, uWaterY: sc.waterY, uScene: sc.id, uLakeR: sc.lakeR, uHalfW: sc.halfW,
+      uTime: f.time, uFog: L.fog * sc.fogMul, uCloud: L.cloud || 0,uCloudsOn: f.clouds ? 1 : 0, uWind: f.wind,
+      uWindowGlow: L.glow || 0, uWaterY: sc.waterY, uScene: sc.id, uLakeR: sc.lakeR, uHalfW: sc.halfW,
+      uUnder: sc.under ? 1 : 0, uRays: L.rays || 0, uCaust: L.caust || 0,
     };
     const plane = {
       uCenter: [Math.round(cam.target[0] / 100) * 100, Math.round(cam.target[2] / 100) * 100], uSize: 7000,
@@ -234,7 +242,7 @@ export class Renderer {
 
     const drawBirds = (mirror) => {
       if (!f.birdCount) return;
-      this.prog.bird.use().setAll(common).setAll(this.birdUniforms).set('uMirror', mirror);
+      this.creature.use().setAll(common).setAll(this.birdUniforms).set('uMirror', mirror);
       gl.bindVertexArray(this.birdVao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, this.birdVerts, f.birdCount);
     };

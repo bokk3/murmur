@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Murmur · bird flocking simulator</title>
-  <meta name="description" content="Real-time WebGL2 simulator of bird flocks: starling murmurations, gulls on a canal, geese in V-formation and bounding goldfinches.">
+  <title>Murmur · bird flocks &amp; fish schools</title>
+  <meta name="description" content="Real-time WebGL2 simulator of bird flocks and fish schools: starling murmurations, jackdaws and rooks at the roost, gulls on a canal, geese in V-formation, a sardine bait ball, a barracuda tornado and reef fish.">
   <meta name="theme-color" content="#14151c">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314151c'/%3E%3Cpath d='M6 18c3-4 6-4 9 0 3-4 6-4 9 0' fill='none' stroke='%23f2b880' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="src/style.css">
@@ -12,6 +12,19 @@
 <body>
   <canvas id="gl"></canvas>
   <div class="vignette"></div>
+  <div id="veil"></div>
+
+  <nav id="realm" class="realm" aria-label="Birds or fish" title="Switch between birds and fish (M)">
+    <span class="realm-thumb" aria-hidden="true"></span>
+    <button type="button" data-realm="air" aria-pressed="true">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 18c3.4-4.6 7-4.6 10.2 0 3.2-4.6 6.8-4.6 10.2 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="25" cy="9" r="1.5" fill="currentColor"/><circle cx="28.5" cy="12.5" r="1.1" fill="currentColor"/></svg>
+      <span>Birds</span>
+    </button>
+    <button type="button" data-realm="sea" aria-pressed="false">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3.5 16c4.6-6.2 12-6.2 16.6 0-4.6 6.2-12 6.2-16.6 0z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M20.1 16l7-4.6v9.2z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="8.6" cy="14.8" r="1.3" fill="currentColor"/></svg>
+      <span>Fish</span>
+    </button>
+  </nav>
 
   <div id="caption">
     <div id="cap-latin" class="latin"></div>
@@ -27,7 +40,7 @@
       <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 18c3.2-4.4 6.6-4.4 9.6 0 3-4.4 6.4-4.4 9.6 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="24" cy="9" r="1.3" fill="currentColor"/><circle cx="27.5" cy="12" r="1" fill="currentColor"/><circle cx="21" cy="11.5" r=".9" fill="currentColor"/></svg>
       <div class="brand-text">
         <div class="name">Murmur</div>
-        <div class="tag">bird flocking simulator</div>
+        <div class="tag" id="brand-tag">bird flocking simulator</div>
       </div>
       <button id="btn-collapse" class="icon-btn" title="Hide panel (H)" aria-label="Hide panel">
         <svg viewBox="0 0 20 20"><path d="M7 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -50,7 +63,7 @@
       </section>
 
       <section>
-        <h2>Sky &amp; world</h2>
+        <h2 id="h-world">Sky &amp; world</h2>
         <div id="lights" class="seg"></div>
         <div id="ctl-world"></div>
       </section>
@@ -61,9 +74,10 @@
       </section>
 
       <section class="keys">
-        <span><kbd>1</kbd>–<kbd>4</kbd> species</span>
+        <span><kbd>M</kbd> birds ⇄ fish</span>
+        <span><kbd>1</kbd>–<kbd>6</kbd> species</span>
         <span><kbd>Space</kbd> pause</span>
-        <span><kbd>B</kbd> startle / bread</span>
+        <span><kbd>B</kbd> startle</span>
         <span><kbd>L</kbd> light</span>
         <span><kbd>H</kbd> hide panel</span>
         <span><kbd>Shift</kbd>+drag pan</span>
@@ -72,7 +86,7 @@
 
     <footer class="stats">
       <span><b id="st-fps">–</b> fps</span>
-      <span><b id="st-n">–</b> birds</span>
+      <span><b id="st-n">–</b> <span id="st-unit">birds</span></span>
       <span><b id="st-ms">–</b> ms sim</span>
     </footer>
   </aside>

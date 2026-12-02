@@ -119,9 +119,205 @@ export const PRESETS = {
     countRange: [10, 4000],
     camera: { target: [0, 16, 0], yaw: 0.8, pitch: -0.12, dist: 60, follow: true, orbit: 0.03 },
   },
+
+  // ------------------------------------------------------------------ corvids
+  //
+  // mode 'corvid': pairs (params.pairs), young singles that court and pair
+  // up (params.young), swirling over the roost (params.swirl) and settling
+  // into the tree crowns (params.settle). `mix` puts a second, smaller and
+  // faster-flapping species in the flock, with its own head colour.
+
+  jackdaws: {
+    key: 'jackdaws',
+    label: 'Jackdaws',
+    blurb: 'Pairs over the harvest',
+    title: 'Jackdaws over the stubble',
+    latin: 'Coloeus monedula',
+    subtitle: 'After the harvest, jackdaws gather in noisy flocks over the fields. Partners for life fly wing to wing inside the crowd, while this year’s young chase each other and pair up.',
+    hint: 'Drag to orbit · scroll to zoom · click near the flock to startle it',
+    mode: 'corvid',
+    scene: 'farmland',
+    light: 'golden',
+    flapStyle: 'flapglide',
+    flapHz: 5.2, flapAmp: 0.75, flapBout: 1.1, glideBout: 0.5,
+    bankGain: 1.6, maxAccel: 26, minSpeed: 6, maxSpeed: 18,
+    fovCos: -0.5, fearR: 25,
+    region: { c: [0, 45, 0], r: [260, 32, 260] },
+    drift: null,
+    minY: 14,
+    allowPredator: false,
+    look: { span: 0.7, len: 0.34, width: 0.05, neck: 0, head: 0.05, beak: 0.03, tailLen: 0.12, tailW: 0.06,
+            chordRoot: 0.16, chordTip: 0.075, tipSweep: 0.03, elbow: 0.45, dihedral: [0.08, 0.02] },
+    colors: { body: [0.07, 0.07, 0.08], belly: [0.09, 0.09, 0.10], wing: [0.06, 0.06, 0.07],
+              tip: [0.04, 0.04, 0.05], head: [0.40, 0.41, 0.44], beak: [0.05, 0.05, 0.05] },
+    params: { count: 500, speed: 11, separation: 1.2, alignment: 1.0, cohesion: 0.8, spacing: 3,
+              vision: 14, neighbors: 7, noise: 0.6, size: 2.6, pairs: 1.0, young: 0.35, swirl: 0.5, settle: 0.12,
+              predator: false },
+    countRange: [20, 4000],
+    camera: { target: [0, 45, 0], yaw: 0.6, pitch: 0.0, dist: 95, follow: true, orbit: 0.02 },
+  },
+
+  roost: {
+    key: 'roost',
+    label: 'Crows',
+    blurb: 'Rooks & jackdaws at the roost',
+    title: 'The evening roost',
+    latin: 'Corvus frugilegus · Coloeus monedula',
+    subtitle: 'Rooks, crows and jackdaws swirl over the tall trees before nightfall. They settle in waves, pairs side by side, and every so often the whole roost erupts and circles again.',
+    hint: 'Click the trees to make the roost erupt · drag to orbit · scroll to zoom',
+    mode: 'corvid',
+    scene: 'farmland',
+    light: 'dusk',
+    flapStyle: 'flapglide',
+    flapHz: 3.6, flapAmp: 0.62, flapBout: 0.9, glideBout: 0.9,
+    bankGain: 1.25, maxAccel: 18, minSpeed: 6, maxSpeed: 17,
+    fovCos: -0.5, fearR: 25,
+    region: { c: [0, 40, 0], r: [260, 32, 260] },
+    drift: null,
+    minY: 14,
+    allowPredator: false,
+    startPerched: 0.45,
+    mix: { frac: 0.35, scale: 0.76, hz: 1.45 },
+    look: { span: 0.9, len: 0.45, width: 0.065, neck: 0, head: 0.06, beak: 0.06, tailLen: 0.15, tailW: 0.08,
+            chordRoot: 0.2, chordTip: 0.1, tipSweep: 0.03, elbow: 0.45, dihedral: [0.1, 0.0] },
+    colors: { body: [0.06, 0.06, 0.08], belly: [0.07, 0.07, 0.09], wing: [0.05, 0.05, 0.07],
+              tip: [0.03, 0.03, 0.04], head: [0.06, 0.06, 0.08], beak: [0.36, 0.35, 0.34], altHead: [0.40, 0.41, 0.44] },
+    params: { count: 1500, speed: 10, separation: 1.2, alignment: 1.1, cohesion: 0.8, spacing: 3.5,
+              vision: 16, neighbors: 7, noise: 0.5, size: 2.2, pairs: 0.8, young: 0.15, swirl: 1.0, settle: 1.0,
+              predator: false },
+    countRange: [40, 6000],
+    camera: { target: [0, 30, 0], yaw: 0.9, pitch: 0.08, dist: 125, follow: false, orbit: 0.02 },
+  },
+
+  // ------------------------------------------------------------------ fish
+  //
+  // Fish reuse the boids engine with a few extra fields:
+  //   accelK   scales the fixed-size steering forces down to fish speeds
+  //   level    how strongly fish prefer to swim level (they rarely climb or dive)
+  //   maxY     stay below this depth (the surface is the scene's waterY)
+  //   fleeUp   vertical bias of the escape direction (negative: dive for the reef)
+  //   flapHz / flapAmp are the tail beat: frequency at cruise speed, and amplitude
+  //   as a fraction of body length.
+
+  sardines: {
+    key: 'sardines', realm: 'sea',
+    label: 'Sardines',
+    blurb: 'Bait ball in open water',
+    title: 'The bait ball',
+    latin: 'Sardina pilchardus',
+    subtitle: 'Thousands of sardines pack into a churning ball. When a tuna cuts through, the school splits like a fountain and closes again behind it.',
+    hint: 'Drag to orbit · scroll to zoom · click near the school to startle it',
+    mode: 'boids', scene: 'ocean', light: 'ocean',
+    flapStyle: 'swim', flapHz: 6, flapAmp: 0.16,
+    bankGain: 0.25, maxAccel: 14, minSpeed: 0.8, maxSpeed: 6.5, maxPitch: 0.85,
+    accelK: 0.35, level: 0.1, fleeUp: 0.1, packR: 7,
+    fovCos: -0.85, fearR: 9,
+    region: { c: [0, 26, 0], r: [26, 10, 26] },
+    drift: [18, 4, 18],
+    minY: 5, maxY: 50,
+    allowPredator: true, predScale: 5.5,
+    look: { len: 0.2, height: 0.046, width: 0.026, tailLen: 0.05, tailH: 0.034, fork: 0.5, dorsal: 0.02, dorsal2: 0,
+            pattern: 4, silver: 0.9 },
+    colors: { back: [0.08, 0.24, 0.33], belly: [0.86, 0.89, 0.91], fin: [0.45, 0.55, 0.60], mark: [0.05, 0.07, 0.10],
+              eye: [0.04, 0.04, 0.05] },
+    params: { count: 3000, speed: 2.6, separation: 1.4, alignment: 1.6, cohesion: 1.3, spacing: 0.9,
+              vision: 4, neighbors: 7, noise: 0.3, size: 2.4, predator: true },
+    countRange: [50, 10000],
+    camera: { target: [0, 26, 0], yaw: 0.5, pitch: -0.08, dist: 30, follow: true, orbit: 0.03 },
+  },
+
+  barracuda: {
+    key: 'barracuda', realm: 'sea',
+    label: 'Barracuda',
+    blurb: 'A slow milling tornado',
+    title: 'Barracuda tornado',
+    latin: 'Sphyraena qenie',
+    subtitle: 'Big fish with nowhere to be swim in a slow circle. Each follows the one ahead, and the school turns into a living column above the reef.',
+    hint: 'Drag to orbit · scroll to zoom · click near the school to startle it',
+    mode: 'boids', scene: 'reef', light: 'tropical',
+    flapStyle: 'swim', flapHz: 1.5, flapAmp: 0.11,
+    bankGain: 0.2, maxAccel: 3.5, minSpeed: 0.4, maxSpeed: 4, maxPitch: 0.4,
+    accelK: 0.12, level: 0.5, fleeUp: 0.1, packR: 14,
+    fovCos: -0.85, fearR: 8,
+    region: { c: [0, 13, 0], r: [30, 7, 30] },
+    drift: [6, 1.5, 6],
+    minY: 5, maxY: 22,
+    allowPredator: false,
+    look: { len: 1.2, height: 0.15, width: 0.11, tailLen: 0.22, tailH: 0.15, fork: 0.55, dorsal: 0.09, dorsal2: 0.07,
+            pattern: 2, silver: 0.65 },
+    colors: { back: [0.20, 0.25, 0.28], belly: [0.82, 0.84, 0.84], fin: [0.12, 0.13, 0.15], mark: [0.07, 0.08, 0.10],
+              eye: [0.70, 0.66, 0.40] },
+    params: { count: 220, speed: 1.3, separation: 1.2, alignment: 1.3, cohesion: 0.7, spacing: 1.8,
+              vision: 6, neighbors: 6, noise: 0.2, size: 1.0, mill: 1.0, predator: false },
+    countRange: [20, 1500],
+    camera: { target: [0, 13, 0], yaw: 0.4, pitch: -0.04, dist: 32, follow: true, orbit: 0.025 },
+  },
+
+  anthias: {
+    key: 'anthias', realm: 'sea',
+    label: 'Anthias',
+    blurb: 'Hovering over the reef',
+    title: 'Anthias on the reef',
+    latin: 'Pseudanthias squamipinnis',
+    subtitle: 'Small orange fish hang above the coral, each with a little room of its own, picking plankton from the current. At the first sign of danger they dive for cover.',
+    hint: 'Click near the fish to make them dive for the coral · drag to orbit',
+    mode: 'boids', scene: 'reef', light: 'lagoon',
+    flapStyle: 'swim', flapHz: 7, flapAmp: 0.18,
+    bankGain: 0.3, maxAccel: 6, minSpeed: 0.12, maxSpeed: 3.5, maxPitch: 0.6,
+    accelK: 0.15, level: 0.6, fleeUp: -1.6, packR: 6, alarmK: 45,
+    fovCos: -0.85, fearR: 5,
+    region: { c: [0, 6, 0], r: [11, 2.6, 11] },
+    drift: [2.5, 0.6, 2.5],
+    minY: 3.6, maxY: 14,
+    allowPredator: true, predScale: 6,
+    look: { len: 0.1, height: 0.036, width: 0.014, tailLen: 0.035, tailH: 0.03, fork: 0.75, dorsal: 0.018, dorsal2: 0,
+            pattern: 3, silver: 0.12 },
+    colors: { back: [1.0, 0.36, 0.30], belly: [1.0, 0.62, 0.52], fin: [0.98, 0.60, 0.18], mark: [0.66, 0.42, 0.88],
+              eye: [0.06, 0.05, 0.08] },
+    params: { count: 600, speed: 0.7, separation: 1.4, alignment: 0.35, cohesion: 0.3, spacing: 0.7,
+              vision: 2.5, neighbors: 5, noise: 0.8, size: 2.2, predator: false },
+    countRange: [20, 3000],
+    camera: { target: [0, 5.5, 0], yaw: 0.9, pitch: 0.06, dist: 17, follow: true, orbit: 0.03 },
+  },
+
+  mackerel: {
+    key: 'mackerel', realm: 'sea',
+    label: 'Mackerel',
+    blurb: 'A fast, polarised school',
+    title: 'A school of mackerel',
+    latin: 'Scomber scombrus',
+    subtitle: 'Fast swimmers in cold green water, all pointing the same way. The school stretches, folds and flashes silver as it turns.',
+    hint: 'Drag to orbit · scroll to zoom · click near the school to startle it',
+    mode: 'boids', scene: 'ocean', light: 'kelp',
+    flapStyle: 'swim', flapHz: 4.5, flapAmp: 0.14,
+    bankGain: 0.3, maxAccel: 16, minSpeed: 1.2, maxSpeed: 8, maxPitch: 0.5,
+    accelK: 0.4, level: 0.8, fleeUp: 0.1, packR: 16,
+    fovCos: -0.85, fearR: 10,
+    region: { c: [0, 26, 0], r: [60, 12, 60] },
+    drift: [40, 5, 40],
+    minY: 5, maxY: 50,
+    allowPredator: true, predScale: 5,
+    look: { len: 0.3, height: 0.056, width: 0.04, tailLen: 0.07, tailH: 0.05, fork: 0.55, dorsal: 0.025, dorsal2: 0.015,
+            pattern: 1, silver: 0.8 },
+    colors: { back: [0.10, 0.30, 0.30], belly: [0.88, 0.90, 0.86], fin: [0.32, 0.40, 0.38], mark: [0.02, 0.05, 0.06],
+              eye: [0.04, 0.04, 0.05] },
+    params: { count: 2000, speed: 3.5, separation: 1.3, alignment: 2.0, cohesion: 1.0, spacing: 1.1,
+              vision: 5, neighbors: 7, noise: 0.45, size: 1.8, predator: false },
+    countRange: [50, 8000],
+    camera: { target: [0, 26, 0], yaw: 2.2, pitch: -0.05, dist: 30, follow: true, orbit: 0.03 },
+  },
 };
 
-export const PRESET_ORDER = ['starlings', 'gulls', 'geese', 'finches'];
+for (const p of Object.values(PRESETS)) p.realm = p.realm || 'air';
+
+// The two worlds. Each has its own species, light palettes and defaults.
+export const REALMS = {
+  air: { label: 'Birds', noun: 'birds', tag: 'bird flocking simulator', order: ['starlings', 'gulls', 'geese', 'finches', 'jackdaws', 'roost'],
+         lights: ['dawn', 'morning', 'day', 'golden', 'dusk', 'overcast'], wind: { speed: 2, dir: 40 } },
+  sea: { label: 'Fish', noun: 'fish', tag: 'fish schooling simulator', order: ['sardines', 'barracuda', 'anthias', 'mackerel'],
+         lights: ['tropical', 'lagoon', 'ocean', 'kelp', 'dusksea', 'moonlit'], wind: { speed: 0.3, dir: 40 } },
+};
+
 
 // Sky palettes. Colours are display-space RGB.
 export const LIGHTS = {
@@ -137,6 +333,21 @@ export const LIGHTS = {
              sun: [1.00, 0.58, 0.32], el: 0.035, az: Math.PI, fog: 0.0011, cloud: 0.45, glow: 1.0 },
   overcast:{ label: 'Overcast',zenith: [0.56, 0.60, 0.66], horizon: [0.80, 0.82, 0.84], ground: [0.50, 0.52, 0.54],
              sun: [0.55, 0.55, 0.56], el: 0.6, az: 2.0, fog: 0.0016, cloud: 0.85, glow: 0.25 },
+
+  // Underwater palettes: zenith = the bright surface seen from below,
+  // horizon = open water at eye level, ground = the deep. `rays` is the
+  // strength of the light shafts, `caust` the caustics on sand and coral.
+  tropical:{ label: 'Tropical', zenith: [0.62, 0.90, 0.98], horizon: [0.10, 0.46, 0.64], ground: [0.02, 0.13, 0.24],
+             sun: [1.00, 0.97, 0.88], el: 1.2, az: 2.3, fog: 0.020, rays: 0.9, caust: 1.0 },
+  lagoon:  { label: 'Lagoon',   zenith: [0.72, 0.97, 0.92], horizon: [0.16, 0.58, 0.60], ground: [0.04, 0.24, 0.28],
+             sun: [1.00, 0.98, 0.90], el: 1.3, az: 1.9, fog: 0.028, rays: 0.8, caust: 1.2 },
+  ocean:   { label: 'Ocean',    zenith: [0.40, 0.66, 0.90], horizon: [0.04, 0.24, 0.46], ground: [0.00, 0.04, 0.12],
+             sun: [0.95, 0.97, 1.00], el: 1.15, az: 2.6, fog: 0.016, rays: 1.0, caust: 0.8 },
+  kelp:    { label: 'Kelp',     zenith: [0.58, 0.78, 0.58], horizon: [0.09, 0.30, 0.26], ground: [0.02, 0.08, 0.07],
+             sun: [0.95, 1.00, 0.85], el: 1.1, az: 2.0, fog: 0.025, rays: 1.1, caust: 0.8 },
+  dusksea: { label: 'Dusk',     zenith: [0.95, 0.62, 0.42], horizon: [0.09, 0.17, 0.30], ground: [0.02, 0.03, 0.08],
+             sun: [1.00, 0.62, 0.38], el: 0.55, az: 2.8, fog: 0.020, rays: 0.8, caust: 0.4 },
+  moonlit: { label: 'Moonlit',  zenith: [0.30, 0.42, 0.58], horizon: [0.03, 0.08, 0.15], ground: [0.00, 0.01, 0.04],
+             sun: [0.55, 0.65, 0.82], el: 1.1, az: 2.3, fog: 0.022, rays: 0.6, caust: 0.5 },
 };
 
-export const LIGHT_ORDER = ['dawn', 'morning', 'day', 'golden', 'dusk', 'overcast'];

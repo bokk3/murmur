@@ -9,9 +9,16 @@
   --dim: #6f6b66;
   --accent: #f2b880;
   --accent-soft: rgba(242, 184, 128, 0.16);
+  --accent-line: var(--accent-line);
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --panel-w: 304px;
+}
+/* The sea gets its own accent, so the switch is obvious everywhere at once. */
+body[data-realm=sea] {
+  --accent: #7fd3dc;
+  --accent-soft: rgba(127, 211, 220, 0.16);
+  --accent-line: rgba(127, 211, 220, 0.5);
 }
 
 * { box-sizing: border-box; }
@@ -25,6 +32,37 @@ button { font: inherit; color: inherit; }
   position: fixed; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.38) 100%);
 }
+
+/* ---------- birds / fish switch */
+.realm {
+  position: fixed; top: 14px; left: 14px; z-index: 6;
+  display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--line);
+  backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+}
+.realm-thumb {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px;
+  background: var(--accent); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+  transition: transform 0.5s cubic-bezier(.2, .8, .2, 1), background-color 0.5s;
+}
+body[data-realm=sea] .realm-thumb { transform: translateX(100%); }
+.realm button {
+  position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 8px 18px 8px 14px; border: 0; border-radius: 999px; background: none; cursor: pointer;
+  font-size: 13.5px; font-weight: 600; letter-spacing: 0.01em; color: var(--muted);
+  transition: color 0.35s;
+}
+.realm button:hover { color: var(--text); }
+.realm button[aria-pressed=true] { color: #15161c; }
+.realm button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.realm svg { width: 19px; height: 19px; flex: none; }
+
+#veil {
+  position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
+  background: #0c1118; transition: opacity 0.7s ease;
+}
+#veil.on { opacity: 1; transition-duration: 0.32s; }
 
 /* ---------- caption */
 #caption {
@@ -92,10 +130,11 @@ h2 { font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform
 }
 .preset:hover { background: rgba(255, 255, 255, 0.07); }
 .preset:active { transform: scale(0.98); }
-.preset.active { background: var(--accent-soft); border-color: rgba(242, 184, 128, 0.5); }
+.preset.active { background: var(--accent-soft); border-color: var(--accent-line); }
 .preset-icon { width: 48px; height: 26px; color: var(--muted); margin-bottom: 2px; }
 .preset.active .preset-icon { color: var(--accent); }
 .preset-icon svg { width: 100%; height: 100%; display: block; }
+.preset[hidden], .seg button[hidden] { display: none; }
 .preset-name { font-size: 13.5px; font-weight: 600; }
 .preset-blurb { font-size: 11px; color: var(--muted); line-height: 1.3; }
 
@@ -106,11 +145,11 @@ h2 { font-size: 10.5px; font-weight: 600; letter-spacing: 0.12em; text-transform
   transition: background 0.2s, border-color 0.2s, color 0.2s;
 }
 .actions button:hover, .seg button:hover { background: rgba(255, 255, 255, 0.1); }
-.actions button.on { color: var(--accent); border-color: rgba(242, 184, 128, 0.5); }
+.actions button.on { color: var(--accent); border-color: var(--accent-line); }
 
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 12px; }
 .seg button { font-size: 11.5px; padding: 6px 4px; }
-.seg button.active { background: var(--accent-soft); color: var(--accent); border-color: rgba(242, 184, 128, 0.45); }
+.seg button.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
 
 .ctl { display: block; margin: 0 0 11px; }
 .ctl[hidden] { display: none; }
@@ -175,4 +214,6 @@ body.panel-hidden .fab { opacity: 1; pointer-events: auto; }
   #caption p { display: none; }
   body:not(.panel-hidden) #hint { display: none; }
   #hint { left: 50% !important; font-size: 11px; }
+  #toast { top: 68px; }
+  .realm button { padding: 7px 14px 7px 11px; font-size: 13px; }
 }

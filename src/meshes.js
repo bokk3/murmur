@@ -72,6 +72,73 @@ export function buildBirdMesh(L) {
   return { data: new Float32Array(v), root: R, elbow: E };
 }
 
+// Fish mesh in metres: x = right, y = up, z = forward (snout at +len/2).
+// Same vertex layout as the bird so both share one VAO: x, y, z, part, flex
+//   part 0 body, 1 tail fin, 2 dorsal / anal fins, 3 pectoral fins
+//   flex 0..1 how far a fin vertex is from where it attaches
+// The body wave is applied in the vertex shader from each vertex's position
+// along the body, so the mesh itself is straight.
+export function buildFishMesh(L) {
+  const v = [];
+  const P = (p, part, f) => v.push(p[0], p[1], p[2], part, f);
+  const tri = (a, b, c, part, fa = 0, fb = 0, fc = 0) => { P(a, part, fa); P(b, part, fb); P(c, part, fc); };
+  const len = L.len, H = L.height / 2, W = L.width / 2;
+  // Fusiform profile: blunt head, deepest a third of the way back, slim tail stalk.
+  const raw = (u) => Math.pow(u, 0.5) * Math.pow(1 - u, 0.85);
+  let pk = 0;
+  for (let u = 0; u <= 1; u += 0.01) pk = Math.max(pk, raw(u));
+  const prof = (u) => Math.max(raw(u) / pk, 0.1);
+  const zOf = (u) => len / 2 - u * len;
+
+  const stations = [0.03, 0.09, 0.18, 0.3, 0.44, 0.58, 0.72, 0.84, 0.93];
+  const angles = [90, 35, -35, -90, -145, 145].map((d) => (d * Math.PI) / 180);
+  const rings = stations.map((u) => angles.map((a) => [W * prof(u) * Math.cos(a), H * prof(u) * Math.sin(a) - H * 0.04 * u, zOf(u)]));
+  const nose = [0, -H * 0.05, len / 2];
+  const n = angles.length;
+  for (let k = 0; k < n; k++) tri(nose, rings[0][k], rings[0][(k + 1) % n], 0);
+  for (let s = 0; s < rings.length - 1; s++) {
+    const a = rings[s], b = rings[s + 1];
+    for (let k = 0; k < n; k++) {
+      const k2 = (k + 1) % n;
+      tri(a[k], b[k], b[k2], 0);
+      tri(a[k], b[k2], a[k2], 0);
+    }
+  }
+  const last = rings[rings.length - 1], uT = stations[stations.length - 1], zt = zOf(uT);
+  const endC = [0, -H * 0.04 * uT, zt];
+  for (let k = 0; k < n; k++) tri(endC, last[(k + 1) % n], last[k], 0);
+
+  // forked tail fin in the vertical plane
+  const hp = H * prof(uT);
+  const pedT = [0, hp, zt + len * 0.02], pedB = [0, -hp, zt + len * 0.02];
+  const topTip = [0, L.tailH, zt - L.tailLen], botTip = [0, -L.tailH, zt - L.tailLen];
+  const notch = [0, 0, zt - L.tailLen * (1 - L.fork)];
+  tri(pedT, topTip, notch, 1, 0, 1, 0.6);
+  tri(pedT, notch, pedB, 1, 0, 0.6, 0);
+  tri(pedB, notch, botTip, 1, 0, 0.6, 1);
+
+  // dorsal fin(s) and anal fin
+  const fin = (u0, u1, uApex, height, up, part = 2) => {
+    const y = (u) => (up ? 1 : -1) * H * prof(u) * 0.92;
+    const a = [0, y(u0), zOf(u0)], b = [0, y(u1), zOf(u1)];
+    const c = [0, y(uApex) + (up ? 1 : -1) * height, zOf(uApex + 0.04)];
+    tri(a, b, c, part, 0, 0, 1);
+  };
+  if (L.dorsal > 0) fin(0.28, 0.52, 0.34, L.dorsal, true);
+  if (L.dorsal2 > 0) fin(0.62, 0.76, 0.66, L.dorsal2, true);
+  fin(0.6, 0.76, 0.64, (L.dorsal2 || L.dorsal) * 0.7, false);
+
+  // pectoral fins, swept back along the flanks
+  const up = 0.2, py = -H * 0.25 * prof(up);
+  for (const s of [1, -1]) {
+    const x0 = s * W * prof(up) * 0.9;
+    const a = [x0, py, zOf(up)], b = [x0, py - H * 0.12, zOf(up + 0.05)];
+    const c = [x0 + s * len * 0.06, py - len * 0.03, zOf(up + 0.16)];
+    tri(a, b, c, 3, 0, 0, 1);
+  }
+  return { data: new Float32Array(v), height: H, eye: [zOf(0.08), H * 0.22, H * 0.2] };
+}
+
 // Unit box (x,z in [-.5,.5], y in [0,1]) with a gable roof whose ridge runs
 // along z. Vertex layout: x, y, z, roofFlag. Ridge vertices get lifted by the
 // per-instance roof height; with roof height 0 it is a plain box.
