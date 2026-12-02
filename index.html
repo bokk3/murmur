@@ -14,6 +14,7 @@
   <div class="vignette"></div>
   <div id="veil"></div>
 
+  <div class="topbar">
   <nav id="realm" class="realm" aria-label="Birds or fish" title="Switch between birds and fish (M)">
     <span class="realm-thumb" aria-hidden="true"></span>
     <button type="button" data-realm="air" aria-pressed="true">
@@ -25,6 +26,10 @@
       <span>Fish</span>
     </button>
   </nav>
+  <button id="btn-music" class="music-btn" type="button" aria-pressed="false" title="Generative soundtrack, made with Strudel (N)" aria-label="Music">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path class="mb mb1" d="M5 10v4"/><path class="mb mb2" d="M9.5 6v12"/><path class="mb mb3" d="M14 8.5v7"/><path class="mb mb4" d="M18.5 10.5v3"/></g></svg>
+  </button>
+  </div>
 
   <div id="caption">
     <div id="cap-latin" class="latin"></div>
@@ -71,12 +76,17 @@
       <section>
         <h2>View</h2>
         <div id="ctl-toggles" class="toggles"></div>
+        <div class="music-line">
+          <span id="music-name">Soundtrack off</span>
+          <a id="strudel-link" href="https://strudel.cc" target="_blank" rel="noopener">edit in strudel.cc ↗</a>
+        </div>
       </section>
 
       <section class="keys">
         <span><kbd>M</kbd> birds ⇄ fish</span>
         <span><kbd>1</kbd>–<kbd>6</kbd> species</span>
         <span><kbd>Space</kbd> pause</span>
+        <span><kbd>N</kbd> music</span>
         <span><kbd>B</kbd> startle</span>
         <span><kbd>L</kbd> light</span>
         <span><kbd>H</kbd> hide panel</span>

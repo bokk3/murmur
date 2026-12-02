@@ -26,6 +26,12 @@ The **Birds | Fish** switch at the top left (or `M`) changes worlds. Sky and sea
 | **Anthias** | Coral reef | Small orange fish hovering loosely above a coral head. When startled they dive into the coral and drift back up. |
 | **Mackerel** | Cold green water | A fast, fully polarised school that stretches and folds, flashing silver as it turns. |
 
+## Soundtrack
+
+The button next to the switch (or `N`) plays a generative ambient soundtrack written in [Strudel](https://strudel.cc), with no drums. Every species has its own mood: a mode, a slow chord cycle on a supersaw pad, a sine drone, a sparse melody that picks random scale degrees (glassy, plucked or FM bells), a high shimmer now and then, and an air texture: filtered pink noise as wind in the sky, a low brown-noise rumble under water. Switching species changes the mood. The panel links each mood to the strudel.cc REPL, so you can open it there and change it live.
+
+Strudel (`@strudel/web` 1.3.0, AGPL-3.0) is loaded from unpkg only when you turn the music on.
+
 ## Run it
 
 ES modules don't load from `file://`, so serve the folder over HTTP:
@@ -59,6 +65,7 @@ GitHub Pages also serves `main` as a mirror and updates on every push.
 | `M` | switch between birds and fish |
 | `1`–`6` | switch species |
 | `Space` | pause |
+| `N` | music on / off |
 | `B` | startle / throw bread |
 | `L` | cycle light (sky: dawn … overcast; sea: tropical, lagoon, ocean, kelp, dusk, moonlit) |
 | `P` / `F` / `O` / `R` / `C` | predator, follow flock, auto-orbit, reflections, clouds (light rays underwater) |
@@ -106,6 +113,7 @@ src/meshes.js    procedural bird / fish / house / tree meshes
 src/scene.js     scenery generators (lake, canal, fields, meadow, farmland, ocean, reef)
 src/camera.js    orbit / follow camera
 src/ui.js        control panel
+src/music.js     generative Strudel soundtrack
 src/style.css    styles
 serve.mjs        zero-dependency static server
 wrangler.jsonc   Cloudflare deploy config (custom domain)

@@ -5,6 +5,7 @@ import { buildScene } from './scene.js';
 import { OrbitCamera } from './camera.js';
 import { createUI } from './ui.js';
 import { rand } from './math.js';
+import { Music, moodCode, moodName, strudelLink } from './music.js';
 
 const canvas = document.getElementById('gl');
 let renderer;
@@ -32,7 +33,25 @@ const ctx = {
   poke,
 };
 const ui = createUI(ctx);
-window.murmur = { ...ctx, renderer }; // handy for poking at the simulation from the devtools console
+const music = new Music();
+const musicBtn = document.getElementById('btn-music');
+const moodFor = (key) => moodCode(key, PRESETS[key].title);
+function syncMusic() {
+  const code = moodFor(state.preset);
+  document.getElementById('strudel-link').href = strudelLink(code);
+  const name = moodName(state.preset);
+  document.getElementById('music-name').textContent = music.on ? '♪ ' + name : 'Soundtrack: ' + name;
+  if (music.on) music.play(code);
+}
+music.onState = (s) => {
+  musicBtn.setAttribute('aria-pressed', String(s === 'playing' || s === 'loading'));
+  musicBtn.classList.toggle('loading', s === 'loading');
+  if (s === 'error') toast('Could not load the music');
+  syncMusic();
+};
+const toggleMusic = () => music.toggle(moodFor(state.preset));
+musicBtn.addEventListener('click', toggleMusic);
+window.murmur = { ...ctx, renderer, get music() { return music; } }; // handy for poking at the simulation from the devtools console
 cam.onFollowChange = () => ui.sync();
 cam.onClick = (u, v) => interact(u, v);
 
@@ -51,6 +70,7 @@ function loadPreset(key) {
   if (scene.under) cam.reset(p.camera, 1.2, scene.waterY - 0.8);
   else cam.reset(p.camera, scene.water ? scene.waterY + 1.2 : 1.5);
   ui.sync();
+  syncMusic();
   showCaption(p);
   if (location.hash !== '#' + key) history.replaceState(null, '', '#' + key);
 }
@@ -168,6 +188,7 @@ window.addEventListener('keydown', (e) => {
     case 'r': state.reflections = !state.reflections; break;
     case 'c': state.clouds = !state.clouds; break;
     case 'b': poke(); break;
+    case 'n': toggleMusic(); break;
     case 'l': {
       const keys = REALMS[realm].lights;
       state.light = keys[(keys.indexOf(state.light) + 1) % keys.length];
