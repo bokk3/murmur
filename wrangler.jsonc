@@ -1,0 +1,11 @@
+{
+  // Static site on Cloudflare (Workers static assets). Deploy: npm run deploy
+  "name": "murmur",
+  "compatibility_date": "2026-11-29",
+  "assets": {
+    "directory": "."
+  },
+  "routes": [
+    { "pattern": "birds.truyens.pro", "custom_domain": true }
+  ]
+}

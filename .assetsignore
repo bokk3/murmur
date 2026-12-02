@@ -1,0 +1,5 @@
+# Only index.html and src/ are served; everything else stays out of the upload.
+*
+!index.html
+!src
+!src/**

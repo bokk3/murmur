@@ -1,6 +1,6 @@
 # Murmur
 
-**▶ Live: https://bokk3.github.io/murmur/**
+**▶ Live: https://birds.truyens.pro** (mirror: https://bokk3.github.io/murmur/)
 
 A real-time bird flocking simulator for the browser. It's pure WebGL2 and vanilla JavaScript with no dependencies and no build step.
 
@@ -24,6 +24,16 @@ node serve.mjs
 Then open <http://localhost:5730>. Any static server works as well (`npx serve`, `python -m http.server`, GitHub Pages, …).
 
 You can link straight to a preset with `#starlings`, `#gulls`, `#geese` or `#finches`.
+
+## Deploy
+
+The site runs on Cloudflare (Workers static assets) at `birds.truyens.pro`, configured in `wrangler.jsonc`. Only `index.html` and `src/` are uploaded (see `.assetsignore`). After `wrangler login` once:
+
+```powershell
+npm run deploy
+```
+
+GitHub Pages also serves `main` as a mirror and updates on every push.
 
 ## Controls
 
@@ -78,6 +88,7 @@ src/camera.js    orbit / follow camera
 src/ui.js        control panel
 src/style.css    styles
 serve.mjs        zero-dependency static server
+wrangler.jsonc   Cloudflare deploy config (custom domain)
 ```
 
 From the devtools console, `murmur.sim` exposes the live simulation.

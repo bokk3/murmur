@@ -5,6 +5,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "start": "node serve.mjs"
+    "start": "node serve.mjs",
+    "deploy": "npx wrangler@4 deploy"
   }
 }
